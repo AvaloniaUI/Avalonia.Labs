@@ -1,7 +1,6 @@
 using System;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.InteropServices;
-using System.Text;
 
 namespace AppleInterop;
 
@@ -47,18 +46,13 @@ internal sealed unsafe partial class CFString : IDisposable
             return Marshal.PtrToStringUTF8(utf8String);
         }
 
-        var len = (int)CFStringGetLength(_cfString);
-        return string.Create(len, (len, _cfString), static (span, tuple) =>
+        // Not stored as UTF-8 (any non-ASCII text, like a reply typed by the user): copy the UTF-16 code units.
+        var length = (int)CFStringGetLength(_cfString);
+        return string.Create(length, _cfString, static (span, cfString) =>
         {
-            var alloc = Marshal.AllocHGlobal(tuple.len * 8);
-            try
+            fixed (char* buffer = span)
             {
-                CFStringGetCString(tuple._cfString, (byte*)alloc, (uint)tuple.len + 1, /* kCFStringEncodingUTF8 */ 0x08000100);
-                Encoding.UTF8.GetChars(new ReadOnlySpan<byte>((void*)alloc, tuple.len), span);
-            }
-            finally
-            {
-                Marshal.FreeHGlobal(alloc);
+                CFStringGetCharacters(cfString, new CFRange(0, span.Length), buffer);
             }
         });
     }
@@ -74,10 +68,16 @@ internal sealed unsafe partial class CFString : IDisposable
     private static extern IntPtr CFStringGetCStringPtr(IntPtr cfString, long encoding);
 
     [DllImport(CoreFoundationLibrary)]
-    private static extern long CFStringGetLength(IntPtr cfString);
+    private static extern nint CFStringGetLength(IntPtr cfString);
 
     [DllImport(CoreFoundationLibrary)]
-    private static extern IntPtr CFStringGetCString(IntPtr cfString, byte* str, uint length, long encoding);
+    private static extern void CFStringGetCharacters(IntPtr cfString, CFRange range, char* buffer);
+
+    private readonly struct CFRange(nint location, nint length)
+    {
+        public readonly nint Location = location;
+        public readonly nint Length = length;
+    }
 
     [DllImport(CoreFoundationLibrary)]
     private static extern void CFRelease(IntPtr ptr);
