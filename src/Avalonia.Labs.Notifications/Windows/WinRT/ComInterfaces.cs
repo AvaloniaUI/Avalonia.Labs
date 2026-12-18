@@ -38,6 +38,8 @@ internal partial interface IXmlDocumentIO : IInspectable
 [Guid("997E2675-059E-4E60-8B06-1760917C8B80")]
 internal partial interface IToastNotification : IInspectable
 {
+    nint GetContent(); // Unused, keeps the vtable slot.
+    void SetExpirationTime(nint value);
 }
 
 [GeneratedComInterface]
@@ -107,5 +109,29 @@ internal unsafe partial interface IClassFactory
 internal partial interface INotificationActivationCallback
 {
     void Activate(nint appUserModelId, nint invokedArgs, nint data, uint dataCount);
+}
+
+// Windows.Foundation.IPropertyValueStatics, only CreateDateTime is used. The slots before it keep the vtable right.
+[GeneratedComInterface]
+[Guid("629BDBC8-D932-4FF4-96B9-8D96C5C1E858")]
+internal partial interface IPropertyValueStatics : IInspectable
+{
+    void CreateEmpty();
+    void CreateUInt8();
+    void CreateInt16();
+    void CreateUInt16();
+    void CreateInt32();
+    void CreateUInt32();
+    void CreateInt64();
+    void CreateUInt64();
+    void CreateSingle();
+    void CreateDouble();
+    void CreateChar16();
+    void CreateBoolean();
+    void CreateString();
+    void CreateInspectable();
+    void CreateGuid();
+    // Windows.Foundation.DateTime is a 64-bit FILETIME in UTC.
+    nint CreateDateTime(long value);
 }
 #endif
