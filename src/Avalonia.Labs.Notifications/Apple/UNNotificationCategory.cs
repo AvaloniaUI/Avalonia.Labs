@@ -21,7 +21,9 @@ internal class UNNotificationCategory : NSObject
     {
         var idStr = CFString.Create(id);
         var nsArray = NSArray.WithObjects(actions);
-        var handle = Libobjc.intptr_objc_msgSend(s_class, s_categoryWithIdentifier, idStr.Handle, nsArray.Handle, default, 0);
+        // Without CustomDismissAction the delegate isn't told when the user clears a notification.
+        const int customDismissActionOption = 1 << 0; // UNNotificationCategoryOptionCustomDismissAction
+        var handle = Libobjc.intptr_objc_msgSend(s_class, s_categoryWithIdentifier, idStr.Handle, nsArray.Handle, default, customDismissActionOption);
         return handle == default ? null : new UNNotificationCategory(handle, nsArray);
     }
 

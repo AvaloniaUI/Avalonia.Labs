@@ -60,6 +60,10 @@ internal class AppleNativeNotificationManager : INativeNotificationManagerImpl, 
         _notificationDelegate.DidReceiveNotificationResponse += NotificationDelegateOnDidReceiveNotificationResponse;
         current.Delegate = _notificationDelegate;
 
+        // Categories are only registered here, and CreateNotification would add the default channel too late.
+        if (ChannelManager.GetChannel(NotificationChannelManager.DefaultChannel) is null)
+            ChannelManager.AddChannel(new NotificationChannel(NotificationChannelManager.DefaultChannel, NotificationChannelManager.DefaultChannelLabel));
+
         current.SetNotificationCategories(ChannelManager.ToSet());
     }
 
@@ -69,12 +73,16 @@ internal class AppleNativeNotificationManager : INativeNotificationManagerImpl, 
             return;
 
         const string defaultActionId = "com.apple.UNNotificationDefaultActionIdentifier";
+        const string dismissActionId = "com.apple.UNNotificationDismissActionIdentifier";
+        var isActivated = e.actionId == defaultActionId;
+        var isCancelled = e.actionId == dismissActionId;
         NotificationCompleted?.Invoke(this, new NativeNotificationCompletedEventArgs
         {
             NotificationId = notificationTuple.Item1.Id,
             NotificationTag = notificationTuple.Item1.Tag,
-            IsActivated = e.actionId == defaultActionId,
-            ActionTag = e.actionId == defaultActionId ? null : e.actionId,
+            IsActivated = isActivated,
+            IsCancelled = isCancelled,
+            ActionTag = isActivated || isCancelled ? null : e.actionId,
             UserData = e.userText
         });
     }
