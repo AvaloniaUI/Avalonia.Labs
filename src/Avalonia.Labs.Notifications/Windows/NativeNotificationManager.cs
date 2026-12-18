@@ -110,6 +110,10 @@ namespace Avalonia.Labs.Notifications.Windows
                     args[parts[0]] = Uri.UnescapeDataString(parts[1]);
             }
 
+            // A toast left over from an earlier run (e.g. clicked after the app exited, which starts it again).
+            // Its id belongs to that run, so don't report it, but the tag and the action still mean something.
+            var fromThisRun = args.GetValueOrDefault("session") == NativeNotification.Session;
+
             if (args.TryGetValue("notificationId", out var notificationIdString)
                 && uint.TryParse(notificationIdString, NumberStyles.None, CultureInfo.InvariantCulture, out var notificationId))
             {
@@ -118,7 +122,7 @@ namespace Avalonia.Labs.Notifications.Windows
                 var input = pairs.GetValueOrDefault("input");
                 var eventArgs = new NativeNotificationCompletedEventArgs()
                 {
-                    NotificationId = notificationId,
+                    NotificationId = fromThisRun ? notificationId : null,
                     NotificationTag = args.GetValueOrDefault("tag"),
                     IsActivated = action == "activate",
                     ActionTag = userAction,
@@ -157,7 +161,7 @@ namespace Avalonia.Labs.Notifications.Windows
             var managerStatics = NativeWinRTMethods.CreateActivationFactory<IToastNotificationManagerStatics>("Windows.UI.Notifications.ToastNotificationManager");
             if(managerStatics is IToastNotificationManagerStatics2 manager2)
             {
-                using var tagStr = new HStringWrapper(nativeNotification.Id.ToString());
+                using var tagStr = new HStringWrapper(nativeNotification.ToastTag);
                 using var groupStr = new HStringWrapper(NotificationsGroupName);
 
                 if (_aumid.syntetic)

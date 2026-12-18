@@ -14,12 +14,17 @@ internal class AppleNativeNotification : INativeNotification
     private readonly AppleNativeNotificationManager _manager;
     private static uint s_currentId = 0;
 
+    // Ids start at 1 in every process, and notifications outlive the process in Notification Center.
+    // Without this a new notification replaced a leftover one with the same id, and a click on the
+    // leftover was reported as a click on the new one.
+    private static readonly string s_session = Guid.NewGuid().ToString("N")[..8];
+
     public AppleNativeNotification(
         NotificationChannel channel, string bundleId,
         AppleNativeNotificationManager manager)
     {
         Id = Interlocked.Increment(ref s_currentId);
-        AppleIdentifier = $"{bundleId}.notification.{Id}";
+        AppleIdentifier = $"{bundleId}.notification.{s_session}.{Id}";
         Category = channel.Id;
         _manager = manager;
     }
