@@ -19,6 +19,8 @@ internal class UNUserNotificationCenter : NSObject
     private static readonly IntPtr s_addNotificationRequest = Libobjc.sel_getUid("addNotificationRequest:withCompletionHandler:");
     private static readonly IntPtr s_removePendingNotificationRequestsWithIdentifiers = Libobjc.sel_getUid("removePendingNotificationRequestsWithIdentifiers:");
     private static readonly IntPtr s_removeAllPendingNotificationRequests = Libobjc.sel_getUid("removeAllPendingNotificationRequests");
+    private static readonly IntPtr s_removeDeliveredNotificationsWithIdentifiers = Libobjc.sel_getUid("removeDeliveredNotificationsWithIdentifiers:");
+    private static readonly IntPtr s_removeAllDeliveredNotifications = Libobjc.sel_getUid("removeAllDeliveredNotifications");
     private static readonly IntPtr s_requestAuthorizationWithOptions = Libobjc.sel_getUid("requestAuthorizationWithOptions:completionHandler:");
     private static readonly IntPtr s_setNotificationCategories = Libobjc.sel_getUid("setNotificationCategories:");
 
@@ -94,16 +96,19 @@ internal class UNUserNotificationCenter : NSObject
         }
     }
 
-    public void RemovePending(string identifier)
+    // A shown notification is no longer pending, it's delivered, so removing it takes both calls.
+    public void Remove(string identifier)
     {
-        var cfString = CFString.Create(identifier);
+        using var cfString = CFString.Create(identifier);
         var nsArray = NSArray.WithObjects([cfString.Handle]);
         Libobjc.void_objc_msgSend(Handle, s_removePendingNotificationRequestsWithIdentifiers, nsArray.Handle);
+        Libobjc.void_objc_msgSend(Handle, s_removeDeliveredNotificationsWithIdentifiers, nsArray.Handle);
     }
 
-    public void RemoveAllPending()
+    public void RemoveAll()
     {
         Libobjc.void_objc_msgSend(Handle, s_removeAllPendingNotificationRequests);
+        Libobjc.void_objc_msgSend(Handle, s_removeAllDeliveredNotifications);
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
