@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Runtime.Versioning;
 using System.Threading;
 using Avalonia.Media.Imaging;
+using Avalonia.Threading;
 
 namespace Avalonia.Labs.Notifications.Linux
 {
@@ -48,7 +49,14 @@ namespace Avalonia.Labs.Notifications.Linux
         }
 
         /// <inheritdoc />
-        public async void Show() => await nativeNotificationManager.ShowNotificationAsync(this);
+        public async void Show()
+        {
+            await nativeNotificationManager.ShowNotificationAsync(this);
+
+            // The portal has no expiration of its own, so close it ourselves, like on macOS.
+            if (Expiration is { } expiration)
+                DispatcherTimer.RunOnce(Close, expiration);
+        }
 
         /// <inheritdoc />
         public async void Close() => await nativeNotificationManager.CloseNotificationAsync(this);
