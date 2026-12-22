@@ -50,7 +50,7 @@ internal class AppleNativeNotificationManager : INativeNotificationManagerImpl, 
 
     public void CloseAll()
     {
-        UNUserNotificationCenter.Current?.RemoveAllPending();
+        UNUserNotificationCenter.Current?.RemoveAll();
         _notifications.Clear();
     }
 
@@ -142,17 +142,14 @@ internal class AppleNativeNotificationManager : INativeNotificationManagerImpl, 
 
         if (appleNativeNotification.Expiration is { } expiration)
         {
-            var closure = appleNativeNotification.AppleIdentifier;
-            DispatcherTimer.RunOnce(() =>
-            {
-                UNUserNotificationCenter.Current.RemovePending(closure);
-            }, expiration);
+            DispatcherTimer.RunOnce(() => Close(appleNativeNotification), expiration);
         }
     }
 
     public void Close(AppleNativeNotification appleNativeNotification)
     {
-        UNUserNotificationCenter.Current.RemovePending(appleNativeNotification.AppleIdentifier);
+        UNUserNotificationCenter.Current.Remove(appleNativeNotification.AppleIdentifier);
+        _notifications.Remove(appleNativeNotification.AppleIdentifier);
     }
 }
 
