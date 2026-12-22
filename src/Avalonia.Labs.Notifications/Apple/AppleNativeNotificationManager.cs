@@ -18,6 +18,8 @@ internal class AppleNativeNotificationManager : INativeNotificationManagerImpl, 
     private readonly UNUserNotificationCenterDelegate _notificationDelegate;
     private readonly Dictionary<string, (INativeNotification, UNNotificationRequest)> _notifications = [];
     private Task<bool>? _pendingAuthorization;
+    // Shown but still waiting for permission. Close() takes them out so they aren't posted afterwards.
+    private readonly HashSet<AppleNativeNotification> _waitingForPermission = [];
 
     public AppleNativeNotificationManager(string identifier)
     {
@@ -52,6 +54,7 @@ internal class AppleNativeNotificationManager : INativeNotificationManagerImpl, 
     {
         UNUserNotificationCenter.Current?.RemoveAll();
         _notifications.Clear();
+        _waitingForPermission.Clear();
     }
 
     public event EventHandler<NativeNotificationCompletedEventArgs>? NotificationCompleted;
@@ -116,18 +119,24 @@ internal class AppleNativeNotificationManager : INativeNotificationManagerImpl, 
 
     public async void Show(AppleNativeNotification appleNativeNotification)
     {
+        var current = UNUserNotificationCenter.Current;
+        _waitingForPermission.Add(appleNativeNotification);
+        bool authorized;
         try
         {
-            if (!await RequestAuthorization())
-                return;
+            authorized = await RequestAuthorization();
         }
         catch (Exception ex)
         {
             Logger
                 .TryGet(LogEventLevel.Warning, LogArea.Platform)?
                 .Log(this, "Notification authorization failed: {Message}", ex.Message);
-            return;
+            authorized = false;
         }
+
+        // Close() or CloseAll() while we were waiting already took it out.
+        if (!_waitingForPermission.Remove(appleNativeNotification) || !authorized)
+            return;
 
         var content = new UNMutableNotificationContent();
         content.Title = CFString.Create(appleNativeNotification.Title);
@@ -138,7 +147,19 @@ internal class AppleNativeNotificationManager : INativeNotificationManagerImpl, 
             CFString.Create(appleNativeNotification.AppleIdentifier), content);
         _notifications[appleNativeNotification.AppleIdentifier] = (appleNativeNotification, request);
 
-        _ = UNUserNotificationCenter.Current.Add(request);
+        try
+        {
+            await current.Add(request);
+        }
+        catch (Exception ex)
+        {
+            if (_notifications.TryGetValue(appleNativeNotification.AppleIdentifier, out var entry) && entry.Item2 == request)
+                _notifications.Remove(appleNativeNotification.AppleIdentifier);
+            Logger
+                .TryGet(LogEventLevel.Warning, LogArea.Platform)?
+                .Log(this, "Unable to show notification {Id}: {Message}", appleNativeNotification.Id, ex.Message);
+            return;
+        }
 
         if (appleNativeNotification.Expiration is { } expiration)
         {
@@ -148,6 +169,7 @@ internal class AppleNativeNotificationManager : INativeNotificationManagerImpl, 
 
     public void Close(AppleNativeNotification appleNativeNotification)
     {
+        _waitingForPermission.Remove(appleNativeNotification);
         UNUserNotificationCenter.Current.Remove(appleNativeNotification.AppleIdentifier);
         _notifications.Remove(appleNativeNotification.AppleIdentifier);
     }
