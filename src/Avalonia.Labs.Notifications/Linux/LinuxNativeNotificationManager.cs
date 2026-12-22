@@ -121,16 +121,16 @@ namespace Avalonia.Labs.Notifications.Linux
 
             if (notification.Actions.Count != 0)
             {
-                var buttons = notification.Actions
+                // aa{sv}: the portal rejects the whole notification if buttons is an array of variants.
+                var buttons = new Array<Dict<string, VariantValue>>(notification.Actions
                     .Select(static action =>
                         new Dict<string, VariantValue>
                         {
                             { "label", VariantValue.String(action.Caption) },
                             { "action", VariantValue.String(action.Tag) }
-                        }.AsVariantValue())
-                    .ToArray();
+                        }));
 
-                serializedNotification.Add("buttons", VariantValue.ArrayOfVariant(buttons));
+                serializedNotification.Add("buttons", buttons.AsVariantValue());
             }
 
             _notifications.Add(notification.Id, notification);
