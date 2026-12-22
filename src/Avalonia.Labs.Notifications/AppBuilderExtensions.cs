@@ -1,5 +1,6 @@
 ﻿using System;
 using Avalonia.Labs.Notifications.Apple;
+using Avalonia.Logging;
 using Avalonia.Threading;
 
 namespace Avalonia.Labs.Notifications
@@ -25,6 +26,13 @@ namespace Avalonia.Labs.Notifications
                 var identifier = AppleInterop.Bundle.GetMainBundleIdentifier();
                 if (identifier is null)
                     return appBuilder;
+
+                if (OperatingSystem.IsMacOS() && AppleInterop.AppIdentity.GetNotificationsUnavailableReason(identifier) is { } reason)
+                {
+                    // Every Show() would fail with "Notifications are not allowed for this application" otherwise.
+                    Logger.TryGet(LogEventLevel.Warning, LogArea.Platform)?.Log(null, "Notifications are unavailable: {Reason}", reason);
+                    return appBuilder;
+                }
 
                 notificationManager = new AppleNativeNotificationManager(identifier);
             }
