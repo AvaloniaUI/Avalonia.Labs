@@ -21,7 +21,9 @@ namespace Avalonia.Labs.Notifications.Linux
         private readonly Dictionary<uint, INativeNotification> _notifications = new();
         private readonly DBus.Notification _freedesktopPortalNotification = new(DBusConnection.Session, "org.freedesktop.portal.Desktop", "/org/freedesktop/portal/desktop");
 
-        private bool _isAvailable;
+        // Initialize() only finds out after a portal round trip, which is after the app's
+        // OnFrameworkInitializationCompleted. Until then notifications can be created, and Show() waits for the answer.
+        private readonly TaskCompletionSource<bool> _isAvailable = new();
         private IDisposable? _signalWatcher;
 
         /// <inheritdoc />
@@ -53,10 +55,11 @@ namespace Avalonia.Labs.Notifications.Linux
             try
             {
                 await _freedesktopPortalNotification.GetVersionAsync();
-                _isAvailable = true;
+                _isAvailable.TrySetResult(true);
             }
             catch
             {
+                _isAvailable.TrySetResult(false);
                 return;
             }
 
@@ -80,7 +83,7 @@ namespace Avalonia.Labs.Notifications.Linux
         /// <inheritdoc />
         public INativeNotification? CreateNotification(string? category)
         {
-            if (!_isAvailable)
+            if (_isAvailable.Task is { IsCompleted: true, Result: false })
                 return null;
 
             var channel = ChannelManager.GetChannel(category ?? NotificationChannelManager.DefaultChannel) ??
@@ -101,6 +104,12 @@ namespace Avalonia.Labs.Notifications.Linux
 
         internal async Task ShowNotificationAsync(LinuxNativeNotification notification)
         {
+            if (!await _isAvailable.Task)
+            {
+                Logger.TryGet(LogEventLevel.Warning, "Notifications")?.Log(this, "Notification {Id} not shown: xdg-desktop-portal notifications aren't available", notification.Id);
+                return;
+            }
+
             var serializedNotification = new Dictionary<string, VariantValue>
             {
                 { "title", VariantValue.String(notification.Title ?? string.Empty) },
