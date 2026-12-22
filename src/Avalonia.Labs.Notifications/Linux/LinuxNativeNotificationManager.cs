@@ -62,7 +62,9 @@ namespace Avalonia.Labs.Notifications.Linux
 
             _signalWatcher = await _freedesktopPortalNotification.WatchActionInvokedAsync(invoked =>
             {
-                if (!uint.TryParse(invoked.Id, NumberStyles.None, NumberFormatInfo.InvariantInfo, out var id))
+                var prefix = LinuxNativeNotification.Session + ".";
+                if (!invoked.Id.StartsWith(prefix, StringComparison.Ordinal)
+                    || !uint.TryParse(invoked.Id.AsSpan(prefix.Length), NumberStyles.None, NumberFormatInfo.InvariantInfo, out var id))
                     return;
                 var isActivated = invoked.Action == DefaultActionName;
                 var args = new NativeNotificationCompletedEventArgs
@@ -134,12 +136,12 @@ namespace Avalonia.Labs.Notifications.Linux
             }
 
             _notifications.Add(notification.Id, notification);
-            await _freedesktopPortalNotification.AddNotificationAsync(notification.Id.ToString(NumberFormatInfo.InvariantInfo), serializedNotification);
+            await _freedesktopPortalNotification.AddNotificationAsync(notification.PortalId, serializedNotification);
         }
 
         internal async Task CloseNotificationAsync(LinuxNativeNotification notification)
         {
-            await _freedesktopPortalNotification.RemoveNotificationAsync(notification.Id.ToString(NumberFormatInfo.InvariantInfo));
+            await _freedesktopPortalNotification.RemoveNotificationAsync(notification.PortalId);
             _notifications.Remove(notification.Id);
         }
 

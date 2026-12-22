@@ -1,6 +1,7 @@
 #if INCLUDE_LINUX
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Runtime.Versioning;
 using System.Threading;
 using Avalonia.Media.Imaging;
@@ -11,6 +12,13 @@ namespace Avalonia.Labs.Notifications.Linux
     internal class LinuxNativeNotification(NotificationChannel channel, LinuxNativeNotificationManager nativeNotificationManager) : INativeNotification
     {
         private static int s_currentId;
+
+        // Ids start at 1 in every process, and notifications outlive the process. Without this a new notification
+        // replaced a leftover one with the same id. Newer portals also send ActionInvoked to every client
+        // (flatpak/xdg-desktop-portal#2168), so this is how the manager tells its own notifications apart.
+        internal static string Session { get; } = Guid.NewGuid().ToString("N")[..8];
+
+        internal string PortalId => $"{Session}.{Id.ToString(NumberFormatInfo.InvariantInfo)}";
 
         /// <inheritdoc />
         public uint Id { get; } = (uint)GetNextId();
