@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.Versioning;
+using System.Threading.Tasks;
 using AppleInterop;
 using Avalonia.Logging;
 using Avalonia.Threading;
@@ -16,6 +17,7 @@ internal class AppleNativeNotificationManager : INativeNotificationManagerImpl, 
     private readonly string _identifier;
     private readonly UNUserNotificationCenterDelegate _notificationDelegate;
     private readonly Dictionary<string, (INativeNotification, UNNotificationRequest)> _notifications = [];
+    private Task<bool>? _pendingAuthorization;
 
     public AppleNativeNotificationManager(string identifier)
     {
@@ -96,12 +98,27 @@ internal class AppleNativeNotificationManager : INativeNotificationManagerImpl, 
         UNUserNotificationCenter.Current.Delegate = null;
     }
 
-    public async void Show(AppleNativeNotification appleNativeNotification)
+    // A second requestAuthorization while the permission prompt is up fails right away with
+    // UNErrorCodeNotificationsNotAllowed, so notifications shown before the user answers share one request.
+    private async Task<bool> RequestAuthorization()
     {
-        var current = UNUserNotificationCenter.Current;
+        var request = _pendingAuthorization ??= UNUserNotificationCenter.Current.RequestAlertAuthorization();
         try
         {
-            if (!await current.RequestAlertAuthorization())
+            return await request;
+        }
+        finally
+        {
+            if (_pendingAuthorization == request)
+                _pendingAuthorization = null;
+        }
+    }
+
+    public async void Show(AppleNativeNotification appleNativeNotification)
+    {
+        try
+        {
+            if (!await RequestAuthorization())
                 return;
         }
         catch (Exception ex)
