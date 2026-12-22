@@ -92,8 +92,8 @@ namespace Avalonia.Labs.Notifications.Linux
         /// <inheritdoc />
         public void CloseAll()
         {
-            foreach (var notification in ActiveNotifications)
-                notification.Value.Close();
+            foreach (var notification in _notifications.Values.ToArray())
+                notification.Close();
         }
 
         /// <inheritdoc />
@@ -133,14 +133,32 @@ namespace Avalonia.Labs.Notifications.Linux
                 serializedNotification.Add("buttons", VariantValue.ArrayOfVariant(buttons));
             }
 
-            _notifications.Add(notification.Id, notification);
-            await _freedesktopPortalNotification.AddNotificationAsync(notification.Id.ToString(NumberFormatInfo.InvariantInfo), serializedNotification);
+            // Show() again on the same notification updates it: the portal replaces a notification with the same id.
+            _notifications[notification.Id] = notification;
+            try
+            {
+                await _freedesktopPortalNotification.AddNotificationAsync(notification.Id.ToString(NumberFormatInfo.InvariantInfo), serializedNotification);
+            }
+            catch (Exception ex)
+            {
+                // Called from async void Show(), so anything thrown here would end up on the dispatcher.
+                _notifications.Remove(notification.Id);
+                Logger.TryGet(LogEventLevel.Warning, "Notifications")?.Log(this, "Unable to show notification {Id}: {Exception}", notification.Id, ex);
+            }
         }
 
         internal async Task CloseNotificationAsync(LinuxNativeNotification notification)
         {
-            await _freedesktopPortalNotification.RemoveNotificationAsync(notification.Id.ToString(NumberFormatInfo.InvariantInfo));
+            // Right away, like the other backends, not when the portal call returns.
             _notifications.Remove(notification.Id);
+            try
+            {
+                await _freedesktopPortalNotification.RemoveNotificationAsync(notification.Id.ToString(NumberFormatInfo.InvariantInfo));
+            }
+            catch (Exception ex)
+            {
+                Logger.TryGet(LogEventLevel.Warning, "Notifications")?.Log(this, "Unable to remove notification {Id}: {Exception}", notification.Id, ex);
+            }
         }
 
         /// <inheritdoc />
