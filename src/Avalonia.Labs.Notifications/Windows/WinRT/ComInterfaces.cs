@@ -38,8 +38,12 @@ internal partial interface IXmlDocumentIO : IInspectable
 [Guid("997E2675-059E-4E60-8B06-1760917C8B80")]
 internal partial interface IToastNotification : IInspectable
 {
-    nint GetContent(); // Unused, keeps the vtable slot.
+    // Declared in vtable order. GetContent and GetExpirationTime only keep the slots right.
+    nint GetContent();
     void SetExpirationTime(nint value);
+    nint GetExpirationTime();
+    long AddDismissed(nint handler);
+    void RemoveDismissed(long token);
 }
 
 [GeneratedComInterface]

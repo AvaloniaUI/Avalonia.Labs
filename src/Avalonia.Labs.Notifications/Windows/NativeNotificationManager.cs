@@ -129,6 +129,22 @@ namespace Avalonia.Labs.Notifications.Windows
             }
         }
 
+        internal void OnNotificationDismissed(uint notificationId, string? tag, ToastDismissalReason reason)
+        {
+            Logger.TryGet(LogEventLevel.Verbose, LogArea)?.Log(this, "Notification {Id} dismissed: {Reason}", notificationId, reason);
+
+            // ApplicationHidden is our own Close(), TimedOut means the popup went away on its own.
+            if (reason != ToastDismissalReason.UserCanceled)
+                return;
+
+            NotificationCompleted?.Invoke(this, new NativeNotificationCompletedEventArgs
+            {
+                NotificationId = notificationId,
+                NotificationTag = tag,
+                IsCancelled = true
+            });
+        }
+
         internal void Show(NativeNotification nativeNotification)
         {
             if (nativeNotification.CurrentNotification == null)
