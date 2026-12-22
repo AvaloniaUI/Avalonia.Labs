@@ -15,6 +15,12 @@ namespace Avalonia.Labs.Notifications.Windows
     internal class NativeNotification : INativeNotification
     {
         private static uint s_currentId = 0;
+
+        // Ids start at 1 in every process, and toasts outlive the process in Action Center. Without this
+        // a new toast replaced a leftover one with the same tag, and its activation was reported for the new one.
+        internal static string Session { get; } = Guid.NewGuid().ToString("N")[..8];
+
+        internal string ToastTag => $"{Session}.{Id}";
         private readonly NativeNotificationManager _manager;
         private readonly NotificationChannel _channel;
 
@@ -116,7 +122,7 @@ namespace Avalonia.Labs.Notifications.Windows
             CurrentNotification = factory.CreateToastNotification(xmlDoc);
             if (CurrentNotification is IToastNotification2 toastNotification2)
             {
-                using var idPtr = new HStringWrapper(Id.ToString());
+                using var idPtr = new HStringWrapper(ToastTag);
                 toastNotification2.SetTag(idPtr);
 
                 using var groupStr = new HStringWrapper(NativeNotificationManager.NotificationsGroupName);
@@ -168,7 +174,7 @@ namespace Avalonia.Labs.Notifications.Windows
         private string BuildArguments(string action, string? userAction)
         {
             // Percent-encoded, so ';' and '=' in values can't break OnNotificationReceived parsing.
-            var arguments = $"action={action};notificationId={Id}";
+            var arguments = $"action={action};session={Session};notificationId={Id}";
             if (userAction is not null)
                 arguments += $";userAction={Uri.EscapeDataString(userAction)}";
             if (Tag is not null)
